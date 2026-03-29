@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ai Là Triệu Phú - KHTN 6</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- CẤU HÌNH MATHJAX ĐỂ SỬA LỖI HIỂN THỊ CÔNG THỨC TRONG DẤU $ -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: {
+                typeset: false
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-pink: #e91e63;
+            --soft-pink: #fce4ec;
+            --bg-light: #fdfbfb;
+            --correct-green: #43a047;
+            --wrong-red: #e53935;
+        }
+
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            background: var(--bg-light); 
+            margin: 0; padding: 10px;
+            height: 100vh;
+            display: flex; justify-content: center; align-items: center; 
+            color: #333; overflow: hidden;
+            position: relative;
+        }
+
+        .bg-animated {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(120deg, #fdfbfb 0%, #ebedee 100%);
+            z-index: -1;
+        }
+
+        .bubble {
+            position: absolute; border-radius: 50%;
+            background: rgba(233, 30, 99, 0.08);
+            animation: float 15s infinite linear;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(110vh) scale(1); opacity: 0; }
+            50% { opacity: 0.6; }
+            100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+        }
+
+        .game-container { 
+            width: 100%; max-width: 1200px; height: 95vh;
+            background: rgba(255, 255, 255, 0.9); 
+            border: 1px solid rgba(233, 30, 99, 0.2); border-radius: 32px; 
+            position: relative; display: flex; flex-direction: column; padding: 25px; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+            backdrop-filter: blur(15px);
+        }
+
+        .top-bar { 
+            display: flex; justify-content: space-between; align-items: center; 
+            border-bottom: 2px solid var(--soft-pink); 
+            padding-bottom: 15px; margin-bottom: 20px; flex-shrink: 0;
+        }
+        
+        .main-content { display: flex; flex: 1; gap: 25px; overflow: hidden; min-height: 0; }
+        
+        .question-area { 
+            flex: 3; display: flex; flex-direction: column; 
+            background: white; border-radius: 24px; padding: 40px;
+            justify-content: flex-start; position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.02);
+            border: 1px solid #f0f0f0;
+            overflow-y: auto;
+        }
+        
+        .score-board { 
+            flex: 0.8; min-width: 260px; background: var(--soft-pink); 
+            border-radius: 24px; display: flex; flex-direction: column-reverse; /* Xếp ngược từ dưới lên */
+            font-size: 14px; padding: 15px; overflow-y: auto;
+        }
+
+        .score-item { 
+            padding: 8px 15px; margin: 2px 0; border-radius: 10px; 
+            color: #ad1457; font-weight: 500; 
+            transition: 0.3s; background: rgba(255,255,255,0.4);
+            display: flex; justify-content: space-between;
+        }
+        .score-item.active { 
+            background: var(--primary-pink); color: white; font-weight: bold;
+            transform: scale(1.05); box-shadow: 0 5px 15px rgba(233, 30, 99, 0.3);
+        }
+        .score-item.milestone {
+            background: rgba(233, 30, 99, 0.15); color: #880e4f; font-weight: 900; border: 1px solid rgba(233,30,99,0.3);
+        }
+        .score-item.milestone.active {
+            background: #ffb300; color: white; border: none;
+        }
+
+        /* Multiple Choice Styles */
+        .btn-option { 
+            background: #f8f9fa; 
+            border: 2px solid #eee; border-radius: 18px; 
+            padding: 15px 20px; margin: 6px 0; cursor: pointer; 
+            text-align: left; font-size: 1.05rem; width: 100%; color: #444; 
+            transition: all 0.2s; font-weight: 500; position: relative;
+        }
+        .btn-option:hover:not(:disabled) { border-color: var(--primary-pink); background: #fff; }
+        .btn-option.selected { background: #fce4ec !important; border-color: var(--primary-pink) !important; color: #880e4f; }
+        .btn-option.correct { background: #e8f5e9 !important; border-color: #4caf50 !important; color: #1b5e20; }
+        .btn-option.wrong { background: #ffebee !important; border-color: #f44336 !important; color: #b71c1c; }
+
+        /* True/False Styles */
+        .btn-tf {
+            border: 2px solid #eee; background: white; border-radius: 8px;
+            padding: 6px 16px; cursor: pointer; transition: 0.2s;
+            font-weight: bold; color: #666; width: 85px; text-align: center;
+        }
+        .btn-tf.selected-t { background: var(--correct-green); color: white; border-color: var(--correct-green); }
+        .btn-tf.selected-f { background: var(--wrong-red); color: white; border-color: var(--wrong-red); }
+        .btn-tf:hover:not(:disabled) { filter: brightness(0.95); }
+
+        /* Short Answer Styles */
+        .short-answer-input {
+            width: 100%; padding: 18px; border-radius: 18px; border: 3px solid #eee;
+            font-size: 1.5rem; text-align: center; font-weight: bold; color: var(--primary-pink);
+            outline: none; transition: 0.3s; margin-top: 15px; letter-spacing: 2px;
+        }
+        .short-answer-input:focus { border-color: var(--primary-pink); }
+
+        /* Lifeline Styles */
+        .lifeline-btn {
+            background: rgba(233, 30, 99, 0.1); border: 1px solid rgba(233, 30, 99, 0.2);
+            color: var(--primary-pink); padding: 6px 14px; border-radius: 20px;
+            font-weight: bold; font-size: 12px; cursor: pointer; transition: 0.3s;
+        }
+        .lifeline-btn:hover:not(.used) { background: var(--primary-pink); color: white; transform: scale(1.05); }
+        .lifeline-btn.used { opacity: 0.4; cursor: not-allowed; filter: grayscale(100%); }
+        .hidden-5050 { opacity: 0; pointer-events: none; }
+
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        
+        .input-field {
+            width: 100%; padding: 15px 20px; border-radius: 15px; outline: none;
+            border: 2px solid #eee; margin-bottom: 15px; font-size: 16px;
+        }
+
+        .sound-btn {
+            background: rgba(233, 30, 99, 0.1); color: var(--primary-pink);
+            border: none; border-radius: 50%; width: 45px; height: 45px;
+            font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: 0.3s; margin-right: 15px;
+        }
+        .sound-btn:hover { background: var(--primary-pink); color: white; transform: scale(1.1); }
+
+        /* History Table */
+        .history-table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+        .history-table th, .history-table td { border: 1px solid #fce4ec; padding: 10px; }
+        .history-table th { background: var(--soft-pink); color: #880e4f; }
+        .history-table tr:nth-child(even) { background: #fffcfd; }
+    </style>
+</head>
+<body>
+
+<div class="bg-animated" id="bgBubbles"></div>
+
+<div class="game-container">
+    <div class="top-bar">
+        <div class="flex flex-col">
+            <div class="text-[11px] uppercase tracking-widest text-pink-500 font-black mb-1">ÔN TẬP KHTN 6</div>
+            <div id="userInfo" class="text-xl font-black text-gray-800" style="font-family:'Pacifico'">Ai Là Triệu Phú - KHTN 6</div>
+        </div>
+        <div class="flex items-center">
+            <button id="soundToggleBtn" onclick="toggleSound()" class="sound-btn" title="Bật/Tắt Âm thanh">🔊</button>
+            <div class="bg-white px-8 py-3 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-center min-w-[120px]">
+                <span class="text-3xl font-black text-pink-600" id="timer">180s</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="question-area">
+            <div id="questionWrapper" class="w-full">
+                
+                <div class="flex justify-between items-center mb-4">
+                    <div id="qLabel" class="bg-pink-100 text-pink-700 font-bold uppercase tracking-widest text-xs px-4 py-2 rounded-full">Câu hỏi 1</div>
+                    <div id="lifelines-container" class="flex gap-2" style="display: none;">
+                        <button id="ll-5050" class="lifeline-btn" onclick="useLifeline('5050')" title="Bỏ 2 phương án sai">50:50</button>
+                        <button id="ll-call" class="lifeline-btn" onclick="useLifeline('call')" title="Gọi người thân">📞 Người thân</button>
+                        <button id="ll-audience" class="lifeline-btn" onclick="useLifeline('audience')" title="Hỏi ý kiến khán giả">👥 Khán giả</button>
+                    </div>
+                </div>
+
+                <h2 id="qText" class="text-2xl font-black mb-6 text-gray-800 leading-tight"></h2>
+                
+                <p id="tfInstruction" class="text-pink-500 italic mb-4 font-medium" style="display:none;">* Vui lòng chọn Đúng hoặc Sai cho tất cả các nhận định dưới đây:</p>
+                
+                <div id="hint-box" class="hidden bg-pink-50 border-l-4 border-pink-500 p-4 mb-6 rounded-r-lg text-pink-800 text-base font-medium"></div>
+
+                <div id="optionsContainer"></div>
+                
+                <div id="actionZone" class="mt-8 text-center pt-6 border-t border-gray-100 hidden">
+                    <button id="submitAnsBtn" onclick="verifyAnswer()" class="bg-pink-600 text-white font-black px-12 py-3 rounded-xl shadow-lg hover:bg-pink-700 transition disabled:opacity-50">GỬI ĐÁP ÁN</button>
+                </div>
+            </div>
+        </div>
+        <div class="score-board" id="scoreBar">
+            <!-- Sinh ra từ JS theo chiều ngược (Câu 1 ở dưới) -->
+        </div>
+    </div>
+
+    <div class="flex justify-between items-end mt-4">
+        <div id="schoolDisplay" class="text-sm font-bold text-pink-600 bg-white px-4 py-2 rounded-xl shadow-sm">Vui lòng đăng nhập thông tin</div>
+        <div class="text-[12px] font-bold text-gray-500">
+            Bản quyền thuộc về Trường THCS Thuỷ Phương, Thành phố Huế
+        </div>
+    </div>
+
+    <!-- Modal Nhập Thông Tin -->
+    <div class="modal" id="loginModal">
+        <div class="bg-white p-10 rounded-[40px] w-full max-w-md text-center shadow-2xl">
+            <div class="text-4xl font-black mb-2 text-pink-600" style="font-family:'Pacifico'">Ai Là Triệu Phú</div>
+            <div class="text-sm font-bold text-gray-400 mb-8 uppercase tracking-widest">KHTN 6 - Bài 43: Trọng lực, Lực hấp dẫn</div>
+            <input type="text" id="inName" placeholder="Họ và tên" class="input-field">
+            <input type="text" id="inSBD" placeholder="Số báo danh" class="input-field">
+            <input type="text" id="inClass" placeholder="Lớp" class="input-field">
+            <input type="text" id="inSchool" placeholder="Tên trường học" class="input-field">
+            <button onclick="startGame()" class="w-full bg-pink-600 text-white py-4 rounded-2xl font-black text-lg mt-4 hover:bg-pink-700 transform active:scale-95 transition-all">VÀO NGỒI GHẾ NÓNG</button>
+        </div>
+    </div>
+
+    <!-- Modal Kết Thúc Trò Chơi -->
+    <div class="modal" id="endModal" style="display:none;">
+        <div class="bg-white p-10 rounded-[40px] w-full max-w-md text-center shadow-2xl relative">
+            <h2 id="endTitle" class="text-2xl font-black text-pink-600 mb-2 uppercase">TRÒ CHƠI KẾT THÚC</h2>
+            <div class="text-sm font-bold text-gray-500 mb-6" id="endReason"></div>
+            
+            <div class="relative w-40 h-40 mx-auto mb-6 bg-gray-50 rounded-full flex flex-col items-center justify-center border-8 border-pink-50 shadow-inner">
+                <span class="text-5xl font-black text-pink-600" id="finalScoreText">0</span>
+                <span class="text-sm font-bold text-gray-400">ĐIỂM</span>
+            </div>
+            
+            <div id="feedbackText" class="mb-8 px-4 text-base font-medium text-gray-700 italic"></div>
+
+            <div class="flex gap-3">
+                <button onclick="showHistory()" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition">XEM LỊCH SỬ</button>
+                <button onclick="retryGame()" class="flex-1 bg-pink-600 text-white py-3 rounded-xl font-bold hover:bg-pink-700 transition">CHƠI LẠI</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Lịch Sử -->
+    <div class="modal" id="historyModal" style="display:none;">
+        <div class="bg-white p-6 rounded-3xl w-full max-w-4xl h-[85vh] flex flex-col shadow-2xl relative">
+            <h2 class="text-2xl font-black text-pink-600 mb-4 font-['Pacifico']">Lịch sử làm bài</h2>
+            <div class="flex-1 overflow-auto rounded-xl border border-gray-100">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th width="8%">Câu</th>
+                            <th width="32%">Nội dung</th>
+                            <th width="15%">Đ/Án Bạn Chọn</th>
+                            <th width="15%">Đ/Án Đúng</th>
+                            <th width="30%">Giải thích</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody"></tbody>
+                </table>
+            </div>
+            <div class="mt-4 text-right">
+                <button onclick="closeHistoryAndRetry()" class="bg-pink-600 text-white py-3 px-8 rounded-xl font-bold hover:bg-pink-700 transition">ĐÓNG VÀ CHƠI LẠI</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- NGÂN HÀNG 40 CÂU HỎI BÀI 43: TRỌNG LỰC, LỰC HẤP DẪN (KHTN LỚP 6) ---
+    const fullBank = [
+        // 24 CÂU TRẮC NGHIỆM ĐA LỰA CHỌN (MC)
+        { id: 1, type: "choice", q: "Trong Vật lí, trọng lực là gì?", o: ["Là lực đẩy của Mặt Trăng.", "Là lực ma sát của không khí.", "Là lực hút của Trái Đất tác dụng lên vật.", "Là lực đẩy của nước."], a: 2, exp: "Trọng lực chính là lực hút của Trái Đất tác dụng lên mọi vật ở gần hoặc trên bề mặt nó." },
+        { id: 2, type: "choice", q: "Lực hấp dẫn là loại lực gì?", o: ["Lực đẩy giữa hai vật có điện.", "Lực hút giữa các vật có khối lượng.", "Lực ma sát giữa hai vật cọ xát.", "Lực nâng của từ trường."], a: 1, exp: "Mọi vật có khối lượng trong vũ trụ đều hút nhau bởi một lực gọi là lực hấp dẫn." },
+        { id: 3, type: "choice", q: "Phương của trọng lực là phương nào?", o: ["Nằm ngang.", "Xiên góc $45^\\circ$.", "Thẳng đứng.", "Thay đổi liên tục."], a: 2, exp: "Trọng lực kéo mọi vật về tâm Trái Đất, nên phương của nó luôn là phương thẳng đứng (như dây dọi)." },
+        { id: 4, type: "choice", q: "Chiều của trọng lực tác dụng lên một vật hướng về đâu?", o: ["Từ trên xuống dưới.", "Từ dưới lên trên.", "Từ trái sang phải.", "Từ phải sang trái."], a: 0, exp: "Vì Trái Đất nằm ở dưới chân chúng ta nên nó hút các vật từ trên xuống dưới." },
+        { id: 5, type: "choice", q: "Đơn vị đo của trọng lượng (hoặc trọng lực) là gì?", o: ["Kilôgam (kg).", "Lít (L).", "Giây (s).", "Newton (N)."], a: 3, exp: "Trọng lượng bản chất là độ lớn của một Lực (trọng lực), nên đơn vị đo phải là Newton (N)." },
+        { id: 6, type: "choice", q: "Dụng cụ nào được dùng để đo trực tiếp trọng lượng của một vật?", o: ["Thước dây.", "Cân đồng hồ.", "Lực kế.", "Nhiệt kế."], a: 2, exp: "Trọng lượng là một lực, do đó phải dùng lực kế để đo. (Cân đồng hồ dùng để đo khối lượng)." },
+        { id: 7, type: "choice", q: "Trọng lượng của một vật là gì?", o: ["Là lượng chất tạo nên vật đó.", "Là thể tích của vật đó.", "Là độ lớn của trọng lực tác dụng lên vật đó.", "Là nhiệt độ của vật."], a: 2, exp: "Khối lượng là lượng chất, còn trọng lượng là cường độ (độ lớn) lực hút của Trái Đất lên lượng chất đó." },
+        { id: 8, type: "choice", q: "Trong môn Khoa học tự nhiên, chữ $P$ in hoa là kí hiệu của đại lượng nào?", o: ["Khối lượng.", "Trọng lượng.", "Vận tốc.", "Lực ma sát."], a: 1, exp: "$P$ là kí hiệu của Trọng lượng, xuất phát từ chữ 'Poids' (tiếng Pháp) hoặc 'Pull' do trọng lực." },
+        { id: 9, type: "choice", q: "Khối lượng của vật được kí hiệu bằng chữ cái nào?", o: ["$P$", "$F$", "$N$", "$m$"], a: 3, exp: "Chữ $m$ là viết tắt của từ Mass (khối lượng)." },
+        { id: 10, type: "choice", q: "Công thức liên hệ giữa trọng lượng ($P$) và khối lượng ($m$) tính bằng $kg$ trên Trái Đất là?", o: ["$P = 100m$", "$P = m/10$", "$P = 10m$", "$P = m + 10$"], a: 2, exp: "Trên bề mặt Trái Đất, một vật có khối lượng $1\\text{ kg}$ sẽ chịu lực hút xấp xỉ $10\\text{ N}$, nên $P = 10m$." },
+        { id: 11, type: "choice", q: "Tại sao Mặt Trăng cứ quay quanh Trái Đất mà không bị bay mất vào vũ trụ?", o: ["Do Mặt Trăng bị buộc bằng một sợi dây tàng hình.", "Do lực đẩy của Mặt Trời.", "Do lực hấp dẫn của Trái Đất giữ nó lại.", "Do lực cản của không khí."], a: 2, exp: "Lực hấp dẫn giữa hai thiên thể lớn giúp giữ chúng ở trong quỹ đạo của nhau." },
+        { id: 12, type: "choice", q: "Hiện tượng quả táo rụng khỏi cành cây và rơi xuống đất là do tác dụng của lực nào?", o: ["Lực ma sát.", "Lực cản của gió.", "Lực đẩy Ác-si-mét.", "Trọng lực."], a: 3, exp: "Trái Đất đã hút quả táo bằng trọng lực, kéo nó rơi xuống mặt đất." },
+        { id: 13, type: "choice", q: "Khối lượng của một vật dùng để chỉ điều gì?", o: ["Lượng chất tạo nên vật đó.", "Kích thước của vật.", "Sức nặng của vật.", "Nhiệt độ của vật."], a: 0, exp: "Khối lượng cho biết lượng vật chất nhiều hay ít, nó luôn cố định không đổi." },
+        { id: 14, type: "choice", q: "Nếu một phi hành gia bay từ Trái Đất lên Mặt Trăng, đại lượng nào của người đó KHÔNG bị thay đổi?", o: ["Trọng lượng.", "Trọng lực.", "Lực hút.", "Khối lượng."], a: 3, exp: "Cơ thể người phi hành gia không hề bị bớt đi phần nào (lượng chất giữ nguyên) nên khối lượng không đổi. Trọng lượng sẽ giảm do Mặt Trăng hút yếu hơn." },
+        { id: 15, type: "choice", q: "Điểm đặt của véctơ trọng lực trên một vật được gọi là gì?", o: ["Trung điểm.", "Trọng tâm.", "Trực tâm.", "Đỉnh."], a: 1, exp: "Trọng lượng của toàn bộ vật được coi như tập trung tại một điểm gọi là trọng tâm." },
+        { id: 16, type: "choice", q: "Khi khối lượng của các vật càng lớn thì lực hấp dẫn giữa chúng sẽ như thế nào?", o: ["Càng yếu đi.", "Không thay đổi.", "Càng mạnh lên.", "Biến mất."], a: 2, exp: "Lực hấp dẫn tỉ lệ với khối lượng. Vật càng to lớn (như Mặt Trời, Trái Đất) thì lực hút càng mạnh." },
+        { id: 17, type: "choice", q: "Một viên gạch có khối lượng $5\\text{ kg}$. Trọng lượng của viên gạch trên Trái Đất khoảng bao nhiêu?", o: ["$5\\text{ N}$", "$0,5\\text{ N}$", "$500\\text{ N}$", "$50\\text{ N}$"], a: 3, exp: "Áp dụng công thức $P = 10m = 10 \\times 5 = 50\\text{ N}$." },
+        { id: 18, type: "choice", q: "Một quả dưa hấu có trọng lượng là $20\\text{ N}$. Khối lượng của quả dưa hấu đó là bao nhiêu?", o: ["$2\\text{ kg}$", "$200\\text{ kg}$", "$20\\text{ kg}$", "$0,2\\text{ kg}$"], a: 0, exp: "Từ công thức $P = 10m$, ta suy ra $m = P / 10 = 20 / 10 = 2\\text{ kg}$." },
+        { id: 19, type: "choice", q: "Lực hấp dẫn tồn tại ở đâu?", o: ["Chỉ tồn tại ở xung quanh Trái Đất.", "Giữa tất cả các vật có khối lượng trong vũ trụ.", "Chỉ giữa Trái Đất và Mặt Trăng.", "Chỉ tác dụng lên những vật bằng sắt."], a: 1, exp: "Bất cứ hai vật nào có khối lượng (dù là hạt bụi hay ngôi sao) đều hút nhau bởi lực hấp dẫn." },
+        { id: 20, type: "choice", q: "Hiện tượng thủy triều (nước biển dâng lên hạ xuống) chủ yếu là do tác dụng của lực nào?", o: ["Lực ma sát của gió.", "Lực đẩy của dòng hải lưu.", "Lực hấp dẫn của Mặt Trăng và Mặt Trời.", "Lực đàn hồi của đáy biển."], a: 2, exp: "Sức hút (lực hấp dẫn) từ Mặt Trăng và Mặt Trời đã kéo khối nước trên Trái Đất dâng lên tạo thành thủy triều." },
+        { id: 21, type: "choice", q: "Lực nào giúp con người, xe cộ, nhà cửa đứng vững trên mặt đất mà không bị trôi lơ lửng vào không gian?", o: ["Trọng lực.", "Lực ma sát.", "Lực đàn hồi.", "Lực từ của la bàn."], a: 0, exp: "Trọng lực của Trái Đất đóng vai trò như 'chất keo' giữ chặt mọi thứ trên mặt đất." },
+        { id: 22, type: "choice", q: "Tại sao các phi hành gia trên trạm vũ trụ quốc tế (ISS) lại có thể bay lơ lửng?", o: ["Vì ở đó hoàn toàn không có lực hấp dẫn.", "Vì họ ở trạng thái không trọng lượng.", "Vì trong đó bơm khí Heli.", "Vì họ mặc bộ quần áo đặc biệt nhẹ."], a: 1, exp: "Họ ở trạng thái 'rơi tự do' liên tục cùng trạm vũ trụ quanh Trái Đất, tạo ra cảm giác không trọng lượng." },
+        { id: 23, type: "choice", q: "Trong công thức tính trọng lượng $P = 10m$, chữ $m$ phải được tính bằng đơn vị gì mới đúng chuẩn?", o: ["Gam (g).", "Miligam (mg).", "Tấn.", "Kilôgam (kg)."], a: 3, exp: "Đơn vị chuẩn của hệ SI cho khối lượng là kilôgam (kg). Nếu đề cho gam thì phải đổi ra kg trước khi nhân 10." },
+        { id: 24, type: "choice", q: "Một bạn học sinh có khối lượng $45\\text{ kg}$. Lực hút của Trái Đất tác dụng lên bạn đó là bao nhiêu?", o: ["$45\\text{ N}$", "$4,5\\text{ N}$", "$450\\text{ N}$", "$4500\\text{ N}$"], a: 2, exp: "Lực hút Trái Đất chính là Trọng lượng. $P = 10m = 10 \\times 45 = 450\\text{ N}$." },
+
+        // 8 CÂU ĐÚNG/SAI (TF)
+        {
+            id: 25, type: "tf", q: "Nhận định về sự khác biệt giữa Khối lượng và Trọng lượng của một vật:",
+            opts: [
+                { text: "Khối lượng của vật (số lượng chất) không bao giờ bị thay đổi dù ta di chuyển vật đi đâu.", ans: true },
+                { text: "Trọng lượng của vật luôn giữ nguyên, không thay đổi dù ở trên Trái Đất hay Mặt Trăng.", ans: false },
+                { text: "Khối lượng được đo bằng chiếc cân, còn trọng lượng phải đo bằng lực kế.", ans: true },
+                { text: "Đơn vị của cả khối lượng và trọng lượng đều là kilôgam (kg).", ans: false }
+            ],
+            exp: "Trọng lượng phụ thuộc vào lực hút của hành tinh nên lên Mặt Trăng sẽ bị nhẹ đi (giảm 6 lần). Trọng lượng đo bằng Newton (N), khối lượng đo bằng kg."
+        },
+        {
+            id: 26, type: "tf", q: "Đặc điểm của Trọng lực (Lực hút Trái Đất):",
+            opts: [
+                { text: "Trọng lực có phương nằm ngang.", ans: false },
+                { text: "Trọng lực có chiều từ trên xuống dưới (hướng về tâm Trái Đất).", ans: true },
+                { text: "Điểm đặt của trọng lực được gọi là trọng tâm của vật.", ans: true },
+                { text: "Chỉ những vật ở sát mặt đất mới bị Trái Đất hút, máy bay trên trời không bị hút.", ans: false }
+            ],
+            exp: "Trọng lực có phương thẳng đứng. Mọi vật trong phạm vi từ trường Trái Đất (kể cả vệ tinh, máy bay) đều chịu lực hút này."
+        },
+        {
+            id: 27, type: "tf", q: "Về lực hấp dẫn trong vũ trụ:",
+            opts: [
+                { text: "Lực hấp dẫn là loại lực chỉ tồn tại duy nhất trên Trái Đất.", ans: false },
+                { text: "Hai quyển sách đặt cạnh nhau trên bàn cũng có lực hấp dẫn hút lẫn nhau.", ans: true },
+                { text: "Vì hai quyển sách có khối lượng quá nhỏ, lực hút giữa chúng rất yếu nên ta không thấy chúng tự hút dính vào nhau.", ans: true },
+                { text: "Trái Đất dùng lực hấp dẫn hút Mặt Trăng, nhưng Mặt Trăng không hề hút lại Trái Đất.", ans: false }
+            ],
+            exp: "Lực hấp dẫn có ở mọi nơi trong vũ trụ. Mọi vật có khối lượng đều hút nhau (Tác dụng qua lại lẫn nhau)."
+        },
+        {
+            id: 28, type: "tf", q: "Sử dụng công thức $P = 10m$ để xác định các câu đúng/sai:",
+            opts: [
+                { text: "Trong công thức này, $P$ là trọng lượng của vật, đo bằng Newton (N).", ans: true },
+                { text: "Trong công thức này, $m$ là khối lượng của vật, đo bằng gam (g).", ans: false },
+                { text: "Một quả dưa nặng $100\\text{ g}$ sẽ có trọng lượng là $1\\text{ N}$.", ans: true },
+                { text: "Vật có khối lượng càng lớn thì lực hút của Trái Đất lên nó càng mạnh (trọng lượng càng lớn).", ans: true }
+            ],
+            exp: "$m$ phải đo bằng kilôgam (kg). $100\\text{g} = 0,1\\text{kg}$, do đó $P = 0,1 \\times 10 = 1\\text{N}$."
+        },
+        {
+            id: 29, type: "tf", q: "Quan sát hiện tượng ném một viên đá lên không trung rồi viên đá rớt xuống:",
+            opts: [
+                { text: "Lúc viên đá đang bay lên cao, nó không còn chịu tác dụng của trọng lực nữa.", ans: false },
+                { text: "Khi đang bay lên, trọng lực kéo ngược lại làm viên đá bay chậm dần.", ans: true },
+                { text: "Khi viên đá rơi xuống, trọng lực làm viên đá rơi nhanh dần.", ans: true },
+                { text: "Ngoài trọng lực, viên đá còn chịu thêm lực cản của không khí.", ans: true }
+            ],
+            exp: "Trọng lực luôn tác dụng lên vật ở bất kì vị trí nào, ngay cả lúc đang bay lên. Nó làm chậm quá trình bay lên và tăng tốc quá trình rớt xuống."
+        },
+        {
+            id: 30, type: "tf", q: "Nhận định chung về lực hấp dẫn và trọng lượng:",
+            opts: [
+                { text: "Lực hấp dẫn thuộc nhóm lực tiếp xúc (hai vật phải chạm nhau mới hút).", ans: false },
+                { text: "Một nhà du hành vũ trụ sẽ có trọng lượng trên Trái Đất lớn hơn trọng lượng trên Mặt Trăng.", ans: true },
+                { text: "Mặt Trời rất lớn nhưng không có lực hấp dẫn.", ans: false },
+                { text: "Thủy triều dâng cao ở biển là do lực hấp dẫn kéo nước biển lên.", ans: true }
+            ],
+            exp: "Lực hấp dẫn có thể hút vật từ khoảng cách cực xa (không tiếp xúc). Mặt Trời có lực hấp dẫn khổng lồ giữ cả Hệ Mặt Trời lại với nhau."
+        },
+        {
+            id: 31, type: "tf", q: "Tính toán P và m (chú ý đổi đơn vị):",
+            opts: [
+                { text: "Một túi gạo $10\\text{ kg}$ sẽ có trọng lượng $100\\text{ N}$.", ans: true },
+                { text: "Một quả tạ sắt có trọng lượng $50\\text{ N}$ thì khối lượng của nó là $500\\text{ kg}$.", ans: false },
+                { text: "Một lít nước cất (có khối lượng $1\\text{ kg}$) sẽ có trọng lượng xấp xỉ $10\\text{ N}$.", ans: true },
+                { text: "Một viên bi đồ chơi khối lượng $200\\text{ g}$ sẽ có trọng lượng là $20\\text{ N}$.", ans: false }
+            ],
+            exp: "Trọng lượng $50\\text{ N}$ thì khối lượng $m = P / 10 = 5\\text{ kg}$. Viên bi $200\\text{ g} = 0,2\\text{ kg} \\rightarrow P = 2\\text{ N}$."
+        },
+        {
+            id: 32, type: "tf", q: "Về phương và chiều của trọng lực trong đời sống:",
+            opts: [
+                { text: "Người thợ xây dùng sợi dây dọi để tìm phương của trọng lực (phương thẳng đứng).", ans: true },
+                { text: "Mặt nước hồ khi yên lặng sẽ luôn vuông góc với phương của trọng lực.", ans: true },
+                { text: "Ở nước Úc (nửa bên kia Trái Đất), trọng lực đẩy các vật từ mặt đất văng lên trời.", ans: false },
+                { text: "Trọng lực tác dụng lên chim đang bay là lực không tiếp xúc.", ans: true }
+            ],
+            exp: "Dù ở đâu trên Trái Đất, trọng lực cũng luôn hướng về tâm của Trái Đất, tức là hướng từ trên không trung xuống mặt đất."
+        },
+
+        // 8 CÂU TRẢ LỜI NGẮN (SA) - TỐI ĐA 4 KÍ TỰ
+        { id: 33, type: "short", q: "Một thùng mì tôm có khối lượng $3\\text{ kg}$. Hỏi trọng lượng của thùng mì tôm tác dụng lên mặt sàn là bao nhiêu $\\text{N}$?", a: "30", exp: "Trọng lượng $P = 10m = 10 \\times 3 = 30\\text{ N}$." },
+        { id: 34, type: "short", q: "Trọng lượng của một chú chó đo được là $150\\text{ N}$. Hỏi khối lượng của chú chó đó là bao nhiêu $\\text{kg}$?", a: "15", exp: "Khối lượng $m = P / 10 = 150 / 10 = 15\\text{ kg}$." },
+        { id: 35, type: "short", q: "Chọn các câu ĐÚNG và xếp tăng dần: 1. Khối lượng đo bằng lực kế; 2. Trọng lượng đo bằng lực kế; 3. Lực hấp dẫn là lực tiếp xúc; 4. Trọng lực là lực không tiếp xúc.", a: "24", exp: "Ý 1 sai (khối lượng đo bằng cân). Ý 3 sai (hấp dẫn hút từ xa, là không tiếp xúc). Ý 2 và 4 đúng. Dãy: 24." },
+        { id: 36, type: "short", q: "Một thanh sắt nhỏ nặng $100\\text{ g}$. Tính trọng lượng của thanh sắt này bằng đơn vị $\\text{N}$.", a: "1", exp: "Phải đổi đơn vị: $100\\text{ g} = 0,1\\text{ kg}$. Trọng lượng $P = 0,1 \\times 10 = 1\\text{ N}$." },
+        { id: 37, type: "short", q: "Trên Mặt Trăng, trọng lượng của vật giảm đi 6 lần so với Trái Đất. Một vật có khối lượng $60\\text{ kg}$ sẽ có trọng lượng bao nhiêu $\\text{N}$ trên Mặt Trăng?", a: "100", exp: "Trên Trái Đất vật nặng $60 \\times 10 = 600\\text{ N}$. Lên Mặt Trăng giảm 6 lần nên: $600 / 6 = 100\\text{ N}$." },
+        { id: 38, type: "short", q: "Một chiếc xe máy có khối lượng $120\\text{ kg}$. Trọng lượng của chiếc xe máy này trên mặt đường là bao nhiêu $\\text{N}$?", a: "1200", exp: "Trọng lượng $P = 120 \\times 10 = 1200\\text{ N}$." },
+        { id: 39, type: "short", q: "Chọn dãy số (tăng dần) chỉ những vật đang chịu tác dụng của lực hấp dẫn (lực hút Trái Đất): 1. Đám mây bay; 2. Con thuyền trên biển; 3. Vệ tinh nhân tạo; 4. Tia chớp.", a: "123", exp: "Chỉ các vật có khối lượng mới chịu lực hấp dẫn. Tia chớp (ánh sáng) không có khối lượng vật chất giống như các vật thể thông thường. Dãy: 123." },
+        { id: 40, type: "short", q: "Bạn An có khối lượng $45\\text{ kg}$, đang cầm thêm một cặp sách nặng $5\\text{ kg}$. Tổng trọng lượng của cả An và cặp sách đè lên mặt đất là bao nhiêu $\\text{N}$?", a: "500", exp: "Tổng khối lượng $m = 45 + 5 = 50\\text{ kg}$. Tổng trọng lượng $P = 50 \\times 10 = 500\\text{ N}$." }
+    ];
+
+    // --- GAME STATE ---
+    let sessionBank = [];
+    let currentIndex = 0;
+    let currentAns = null;
+    let isExamFinished = false;
+    let timeLeft = 180;
+    let timerInterval;
+    let isGameStarted = false;
+    let lifelines = { '5050': true, 'call': true, 'audience': true };
+    let historyLog = [];
+
+    const scoreMap = [0, 1, 2, 3, 4, 5, 5.6, 6.2, 6.8, 7.4, 8, 8.2, 8.4, 8.6, 8.8, 9, 9.2, 9.4, 9.6, 9.8, 10];
+
+    // --- AUDIO ---
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx;
+    let soundEnabled = true;
+
+    function initAudio() {
+        if (!audioCtx && soundEnabled) audioCtx = new AudioContext();
+    }
+    function toggleSound() {
+        soundEnabled = !soundEnabled;
+        document.getElementById('soundToggleBtn').innerText = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) playSound('click');
+    }
+    function playSound(type) {
+        if (!soundEnabled) return;
+        if (!audioCtx) initAudio();
+        if (!audioCtx) return;
+
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'click' || type === 'pingpong') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+            gainNode.gain.setValueAtTime(0, now); gainNode.gain.linearRampToValueAtTime(0.3, now + 0.02);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'correct') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(554.37, now + 0.1); osc.frequency.setValueAtTime(659.25, now + 0.2);
+            osc.frequency.setValueAtTime(880, now + 0.3); gainNode.gain.setValueAtTime(0.3, now);
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.6); osc.start(now); osc.stop(now + 0.6);
+        } else if (type === 'wrong') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(100, now + 0.5); gainNode.gain.setValueAtTime(0.3, now);
+            gainNode.gain.linearRampToValueAtTime(0, now + 0.5); osc.start(now); osc.stop(now + 0.5);
+        } else if (type === 'win') {
+            osc.type = 'square'; [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => { osc.frequency.setValueAtTime(freq, now + i * 0.15); });
+            gainNode.gain.setValueAtTime(0.2, now); gainNode.gain.linearRampToValueAtTime(0, now + 1);
+            osc.start(now); osc.stop(now + 1);
+        }
+    }
+
+    // Load LocalStorage
+    window.onload = () => {
+        const savedUser = localStorage.getItem('khtn6_user');
+        if (savedUser) {
+            try {
+                const u = JSON.parse(savedUser);
+                document.getElementById('inName').value = u.name || '';
+                document.getElementById('inSBD').value = u.sbd || '';
+                document.getElementById('inClass').value = u.class || '';
+                document.getElementById('inSchool').value = u.school || '';
+            } catch(e) {}
+        }
+    };
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // Bubbles
+    const bg = document.getElementById('bgBubbles');
+    for(let i=0; i<25; i++) {
+        const b = document.createElement('div');
+        b.className = 'bubble';
+        const size = Math.random() * 80 + 20;
+        b.style.width = size + 'px'; b.style.height = size + 'px';
+        b.style.left = Math.random() * 100 + 'vw';
+        b.style.animationDelay = Math.random() * 10 + 's';
+        bg.appendChild(b);
+    }
+
+    function startGame() {
+        const name = document.getElementById('inName').value;
+        const sbd = document.getElementById('inSBD').value;
+        const className = document.getElementById('inClass').value;
+        const school = document.getElementById('inSchool').value;
+        if(!name || !sbd) return alert("Vui lòng điền đủ thông tin!");
+
+        localStorage.setItem('khtn6_user', JSON.stringify({ name, sbd, class: className, school }));
+        document.getElementById('userInfo').innerText = `${name.toUpperCase()} - ${className} (SBD: ${sbd})`;
+        document.getElementById('schoolDisplay').innerText = `${name} - SBD: ${sbd}`;
+        
+        initAudio(); playSound('click');
+        resetGameEngine();
+        document.getElementById('loginModal').style.display = 'none';
+    }
+
+    function retryGame() {
+        playSound('click');
+        document.getElementById('endModal').style.display = 'none';
+        document.getElementById('historyModal').style.display = 'none';
+        resetGameEngine();
+    }
+
+    function closeHistoryAndRetry() {
+        retryGame();
+    }
+
+    function resetGameEngine() {
+        isExamFinished = false;
+        currentIndex = 0;
+        historyLog = [];
+        lifelines = { '5050': true, 'call': true, 'audience': true };
+        document.getElementById('ll-5050').classList.remove('used');
+        document.getElementById('ll-call').classList.remove('used');
+        document.getElementById('ll-audience').classList.remove('used');
+        document.getElementById('lifelines-container').style.display = 'flex';
+
+        let mcs = shuffle([...fullBank.filter(q => q.type === 'choice')]).slice(0, 12);
+        let tfs = shuffle([...fullBank.filter(q => q.type === 'tf')]).slice(0, 4);
+        let sas = shuffle([...fullBank.filter(q => q.type === 'short')]).slice(0, 4);
+        sessionBank = [...mcs, ...tfs, ...sas];
+
+        isGameStarted = true;
+        renderScoreBoard();
+        loadQuestion();
+    }
+
+    function renderScoreBoard() {
+        const board = document.getElementById('scoreBar');
+        board.innerHTML = '';
+        for (let i = 1; i <= 20; i++) {
+            const div = document.createElement('div');
+            div.className = 'score-item';
+            div.id = `score-dot-${i}`;
+            if(i === 5 || i === 10 || i === 20) div.classList.add('milestone');
+            div.innerHTML = `<span>Câu ${i}</span><span>${scoreMap[i].toString().replace('.', ',')}</span>`;
+            board.appendChild(div);
+        }
+        updateScoreBoardHighlight();
+    }
+
+    function updateScoreBoardHighlight() {
+        for (let i = 1; i <= 20; i++) {
+            const el = document.getElementById(`score-dot-${i}`);
+            el.classList.remove('active');
+            if (i === currentIndex + 1) el.classList.add('active');
+        }
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            const timerEl = document.getElementById('timer');
+            timerEl.innerText = `${timeLeft}s`;
+            if (timeLeft <= 30) {
+                timerEl.style.color = "var(--wrong-red)";
+            } else {
+                timerEl.style.color = "var(--primary-pink)";
+            }
+            if(timeLeft <= 0) {
+                clearInterval(timerInterval);
+                document.querySelectorAll('.btn-option').forEach(b => b.disabled = true);
+                const submitBtn = document.getElementById('submitAnsBtn');
+                if(submitBtn) submitBtn.disabled = true;
+                handleGameOver(false, "HẾT THỜI GIAN!");
+            }
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        if(currentIndex >= 20) return;
+        currentAns = null;
+        updateScoreBoardHighlight();
+
+        const qData = sessionBank[currentIndex];
+        document.getElementById('qLabel').innerText = `CÂU HỎI ${currentIndex + 1}`;
+        document.getElementById('qText').innerHTML = qData.q;
+        
+        const hintBox = document.getElementById('hint-box');
+        if (qData.activeHint) {
+            hintBox.innerHTML = qData.activeHint; hintBox.classList.remove('hidden');
+        } else {
+            hintBox.classList.add('hidden');
+        }
+
+        const tfInstruct = document.getElementById('tfInstruction');
+        tfInstruct.style.display = (qData.type === 'tf') ? 'block' : 'none';
+
+        const cont = document.getElementById('optionsContainer');
+        cont.innerHTML = '';
+        
+        const actionZone = document.getElementById('actionZone');
+        const submitBtn = document.getElementById('submitAnsBtn');
+        submitBtn.disabled = true;
+
+        if(qData.type === "choice") {
+            actionZone.classList.add('hidden'); // MC tự động submit khi click
+            if(!qData.shuffledOpt) {
+                let mapped = qData.o.map((text, idx) => ({ text, isCorrect: idx === qData.a }));
+                mapped = shuffle(mapped);
+                qData.shuffledOpt = mapped.map(x => x.text);
+                qData.correctIdx = mapped.findIndex(x => x.isCorrect);
+            }
+
+            qData.shuffledOpt.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-option';
+                btn.id = `opt-${idx}`;
+                if (qData.hiddenOptions && qData.hiddenOptions.includes(idx)) {
+                    btn.classList.add('hidden-5050');
+                }
+                btn.innerHTML = `<span class="text-pink-500 font-black mr-4">${String.fromCharCode(65+idx)}.</span> ${opt}`;
+                btn.onclick = () => { 
+                    playSound('pingpong');
+                    currentAns = idx;
+                    document.querySelectorAll('.btn-option').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    document.querySelectorAll('.btn-option').forEach(b => b.disabled = true);
+                    setTimeout(verifyAnswer, 800);
+                };
+                cont.appendChild(btn);
+            });
+        } 
+        else if(qData.type === "tf") {
+            actionZone.classList.remove('hidden');
+            currentAns = [null, null, null, null];
+            
+            qData.opts.forEach((opt, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-pink-50/30 p-3 rounded-xl border border-pink-100 mb-2';
+                
+                const textDiv = document.createElement('div');
+                textDiv.className = 'flex-1 mr-4 text-gray-700 leading-relaxed';
+                textDiv.innerHTML = `<b class="text-pink-600 mr-2">${String.fromCharCode(97+idx)})</b> ${opt.text}`;
+                
+                const btnGroup = document.createElement('div');
+                btnGroup.className = 'flex gap-2';
+                
+                const btnT = document.createElement('button');
+                btnT.className = 'btn-tf text-green-600 hover:bg-green-50';
+                btnT.innerText = 'Đúng';
+                
+                const btnF = document.createElement('button');
+                btnF.className = 'btn-tf text-red-600 hover:bg-red-50';
+                btnF.innerText = 'Sai';
+
+                btnT.onclick = () => {
+                    playSound('pingpong');
+                    currentAns[idx] = true;
+                    btnT.classList.add('selected-t'); btnF.classList.remove('selected-f');
+                    checkEnableSubmit();
+                };
+                btnF.onclick = () => {
+                    playSound('pingpong');
+                    currentAns[idx] = false;
+                    btnF.classList.add('selected-f'); btnT.classList.remove('selected-t');
+                    checkEnableSubmit();
+                };
+                btnGroup.appendChild(btnT); btnGroup.appendChild(btnF);
+                row.appendChild(textDiv); row.appendChild(btnGroup);
+                cont.appendChild(row);
+            });
+        }
+        else if(qData.type === "short") {
+            actionZone.classList.remove('hidden');
+            const input = document.createElement('input');
+            input.type = "text";
+            input.id = "saInput";
+            input.className = "short-answer-input";
+            input.placeholder = "Nhập đáp án (tối đa 4 kí tự)";
+            input.maxLength = 4;
+            input.oninput = (e) => { 
+                currentAns = e.target.value.trim();
+                checkEnableSubmit();
+            };
+            input.addEventListener('keypress', function(e) {
+                if(e.key === 'Enter' && currentAns && currentAns !== "") verifyAnswer();
+            });
+            cont.appendChild(input);
+            setTimeout(() => input.focus(), 100);
+        }
+        
+        if (window.MathJax && MathJax.typesetPromise) {
+            MathJax.typesetPromise().catch(function (err) {});
+        }
+
+        clearInterval(timerInterval);
+        timeLeft = 180;
+        document.getElementById('timer').innerText = `${timeLeft}s`;
+        document.getElementById('timer').style.color = "var(--primary-pink)";
+        startTimer();
+    }
+
+    function checkEnableSubmit() {
+        const qData = sessionBank[currentIndex];
+        const btn = document.getElementById('submitAnsBtn');
+        if(qData.type === 'tf') {
+            btn.disabled = !currentAns.every(x => x !== null);
+        } else if (qData.type === 'short') {
+            btn.disabled = !currentAns || currentAns === "";
+        }
+    }
+
+    function verifyAnswer() {
+        clearInterval(timerInterval);
+        document.getElementById('submitAnsBtn').disabled = true;
+        const qData = sessionBank[currentIndex];
+        let isCorrect = false;
+        
+        let userStr = "";
+        let correctStr = "";
+
+        if(qData.type === "choice") {
+            isCorrect = (currentAns === qData.correctIdx);
+            
+            if (currentAns !== null) {
+                document.getElementById(`opt-${currentAns}`).classList.remove('selected');
+                if(isCorrect) {
+                    document.getElementById(`opt-${currentAns}`).classList.add('correct');
+                } else {
+                    document.getElementById(`opt-${currentAns}`).classList.add('wrong');
+                    document.getElementById(`opt-${qData.correctIdx}`).classList.add('correct');
+                }
+                userStr = String.fromCharCode(65+currentAns);
+            } else {
+                userStr = "Không trả lời";
+                document.getElementById(`opt-${qData.correctIdx}`).classList.add('correct');
+            }
+            
+            correctStr = String.fromCharCode(65+qData.correctIdx);
+        } 
+        else if (qData.type === "tf") {
+            if (currentAns.includes(null)) {
+                isCorrect = false;
+                userStr = "Không trả lời đủ";
+            } else {
+                isCorrect = currentAns.every((v, i) => v === qData.opts[i].ans);
+                userStr = currentAns.map(v => v ? 'Đ' : 'S').join(', ');
+            }
+            correctStr = qData.opts.map(v => v.ans ? 'Đ' : 'S').join(', ');
+            if(!isCorrect) {
+                document.querySelectorAll('.btn-tf').forEach(b => b.style.opacity = '0.5');
+            }
+        } 
+        else if (qData.type === "short") {
+            if (!currentAns || currentAns === "") {
+                isCorrect = false;
+                userStr = "Không trả lời";
+            } else {
+                isCorrect = (currentAns.toLowerCase() === qData.a.toLowerCase());
+                userStr = currentAns;
+            }
+            
+            correctStr = qData.a;
+            const inp = document.getElementById('saInput');
+            if (inp) {
+                if(isCorrect) {
+                    inp.style.borderColor = 'var(--correct-green)'; inp.style.background = '#e8f5e9';
+                } else {
+                    inp.style.borderColor = 'var(--wrong-red)'; inp.style.background = '#ffebee';
+                }
+            }
+        }
+
+        historyLog.push({
+            num: currentIndex + 1,
+            q: qData.q,
+            u: userStr,
+            c: correctStr,
+            exp: qData.exp,
+            isRight: isCorrect
+        });
+
+        if(isCorrect) {
+            playSound('correct');
+            setTimeout(() => {
+                currentIndex++;
+                if(currentIndex === 20) handleGameOver(true, "TUYỆT VỜI! BẠN ĐÃ TRỞ THÀNH TRIỆU PHÚ!");
+                else loadQuestion();
+            }, 1500);
+        } else {
+            playSound('wrong');
+            setTimeout(() => handleGameOver(false, "TRẢ LỜI SAI!"), 2000);
+        }
+    }
+
+    function handleGameOver(isWin, reason) {
+        clearInterval(timerInterval);
+        isExamFinished = true;
+        document.getElementById('lifelines-container').style.display = 'none';
+        
+        let finalScore = 0;
+        if(isWin) finalScore = 10;
+        else {
+            if (currentIndex >= 10) finalScore = 8;
+            else if (currentIndex >= 5) finalScore = 5;
+            else finalScore = 0;
+        }
+
+        document.getElementById('endModal').style.display = 'flex';
+        document.getElementById('endTitle').innerText = isWin ? "CHÚC MỪNG CHIẾN THẮNG" : "TRÒ CHƠI KẾT THÚC";
+        document.getElementById('endReason').innerText = reason;
+        document.getElementById('finalScoreText').innerText = finalScore.toString().replace('.', ',');
+        
+        const feedbackEl = document.getElementById('feedbackText');
+        if(finalScore === 10) {
+            feedbackEl.innerText = "“Xuất sắc! Bạn đã vượt qua 20/20 câu!”";
+            playSound('win');
+            if(window.confetti) confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
+        }
+        else if(finalScore >= 8) {
+            feedbackEl.innerText = "“Tuyệt vời! Đạt được mốc 10 câu là một kết quả Tốt.”";
+            playSound('win');
+            if(window.confetti) confetti({ particleCount: 80, spread: 80, origin: { y: 0.6 } });
+        }
+        else if(finalScore >= 5) {
+            feedbackEl.innerText = "“Khá lắm, bạn đã vượt qua cột mốc đầu tiên!”";
+            playSound('correct');
+        }
+        else {
+            feedbackEl.innerText = "“Rất tiếc, bạn chưa qua được cột mốc 5. Hãy thử lại nhé!”";
+        }
+        
+        initScratchCard();
+    }
+
+    function showHistory() {
+        document.getElementById('endModal').style.display = 'none';
+        const tbody = document.getElementById('historyBody');
+        tbody.innerHTML = '';
+        historyLog.forEach(h => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="text-center font-bold text-pink-600">${h.num}</td>
+                <td>${h.q}</td>
+                <td class="font-bold ${h.isRight ? 'text-green-600' : 'text-red-600'}">${h.u}</td>
+                <td class="font-bold text-green-600">${h.c}</td>
+                <td class="text-gray-500 italic">${h.exp}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise();
+        document.getElementById('historyModal').style.display = 'flex';
+    }
+
+    function useLifeline(type) {
+        if (!lifelines[type] || isExamFinished) return;
+        playSound('pingpong');
+        lifelines[type] = false;
+        document.getElementById(`ll-${type}`).classList.add('used');
+
+        let q = sessionBank[currentIndex];
+        let hintSource = q.exp; 
+
+        if (q.type === 'choice') {
+            if (type === '5050') {
+                let wrongs = [0,1,2,3].filter(i => i !== q.correctIdx);
+                wrongs = shuffle(wrongs);
+                q.hiddenOptions = [wrongs[0], wrongs[1]];
+                document.getElementById(`opt-${wrongs[0]}`).classList.add('hidden-5050');
+                document.getElementById(`opt-${wrongs[1]}`).classList.add('hidden-5050');
+            } else if (type === 'call') {
+                let ansChar = String.fromCharCode(65 + q.correctIdx);
+                showHintBox(`📞 <b>Người thân nói:</b> "Theo mình đáp án đúng là <b>${ansChar}</b>. ${hintSource}"`);
+            } else if (type === 'audience') {
+                let votes = [0, 0, 0, 0];
+                let correctVote = Math.floor(Math.random() * 31) + 45;
+                votes[q.correctIdx] = correctVote;
+                let remain = 100 - correctVote;
+                let wrongs = [0,1,2,3].filter(i => i !== q.correctIdx);
+                votes[wrongs[0]] = Math.floor(Math.random() * (remain * 0.6)); remain -= votes[wrongs[0]];
+                votes[wrongs[1]] = Math.floor(Math.random() * remain); remain -= votes[wrongs[1]];
+                votes[wrongs[2]] = remain;
+                showHintBox(`👥 <b>Khán giả bình chọn:</b><br> <b>A:</b> ${votes[0]}% &nbsp;|&nbsp; <b>B:</b> ${votes[1]}% &nbsp;|&nbsp; <b>C:</b> ${votes[2]}% &nbsp;|&nbsp; <b>D:</b> ${votes[3]}%`);
+            }
+        } else {
+            if (type === 'call') showHintBox(`📞 <b>Người thân gợi ý:</b> ${hintSource}`);
+            else if (type === 'audience') showHintBox(`👥 <b>Khán giả gợi ý:</b> ${hintSource}`);
+            else showHintBox(`💡 <b>Gợi ý:</b> ${hintSource}`);
+        }
+    }
+
+    function showHintBox(content) {
+        const hintBox = document.getElementById('hint-box');
+        hintBox.innerHTML = content;
+        hintBox.classList.remove('hidden');
+    }
+
+    function initScratchCard() {
+        const canvas = document.getElementById('scratchCard');
+        if(!canvas) return;
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        ctx.fillStyle = '#fce4ec';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.font = "20px Roboto";
+        ctx.fillStyle = "#e91e63";
+        ctx.textAlign = "center";
+        ctx.fillText("Cạo để xem điểm", canvas.width/2, canvas.height/2 + 5);
+
+        let isDrawing = false;
+        const scratch = (e) => {
+            if(!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+            const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.beginPath(); ctx.arc(x, y, 25, 0, Math.PI * 2); ctx.fill();
+        };
+        canvas.onmousedown = () => isDrawing = true;
+        window.onmouseup = () => isDrawing = false;
+        canvas.onmousemove = scratch;
+        canvas.ontouchstart = (e) => { isDrawing = true; scratch(e); };
+        canvas.ontouchmove = scratch;
+    }
+</script>
+</body>
+</html>
